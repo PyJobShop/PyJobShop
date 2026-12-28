@@ -80,6 +80,9 @@ def _compute_usage(solution: Solution, data: ProblemData) -> np.ndarray:
     usages = np.zeros((data.num_resources, solution.makespan))
 
     for task in solution.tasks:
+        if not task.present:
+            continue
+
         mode = data.modes[task.mode]
 
         for resource_idx, demand in zip(mode.resources, mode.demands):
