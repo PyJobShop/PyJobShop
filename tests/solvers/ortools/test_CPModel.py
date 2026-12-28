@@ -19,6 +19,26 @@ def test_solve_initial_solution(complete_data, complete_sol, capfd):
     assert_(msg in printed)
 
 
+def test_sequence_hint_uses_immediate_successors():
+    """Fixing a feasible three-task sequence must preserve that solution."""
+    model = Model()
+    machine = model.add_machine()
+    tasks = [model.add_task() for _ in range(3)]
+    for task in tasks:
+        model.add_mode(task, machine, duration=1)
+    model.add_consecutive(tasks[2], tasks[0])
+
+    cp_model = CPModel(model.data())
+    initial = cp_model.solve(num_workers=1).best
+    result = cp_model.solve(
+        initial_solution=initial,
+        num_workers=1,
+        fix_variables_to_their_hinted_value=True,
+    )
+    assert_equal(result.status.value, "Optimal")
+    assert_equal(result.best, initial)
+
+
 def test_subsequent_solve_clears_hint(small):
     """
     Tests that subsequent solve calls clear the previous hint.

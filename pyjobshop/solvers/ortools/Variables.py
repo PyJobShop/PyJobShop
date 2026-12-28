@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TypeAlias
 
 from ortools.sat.python.cp_model import (
@@ -762,12 +763,15 @@ class Variables:
                 idx for idx in tasks if res_idx in sol_tasks[idx].resources
             }
 
-            # Identify the first and last task in the sequence.
-            def task_start(idx):
-                return sol_tasks[idx].start
+            # The circuit connects immediate successors only.
+            def task_order(idx):
+                task = sol_tasks[idx]
+                return task.start, task.end, idx
 
-            first = min(assigned, default=None, key=task_start)
-            last = max(assigned, default=None, key=task_start)
+            order = sorted(assigned, key=task_order)
+            first = order[0] if order else None
+            last = order[-1] if order else None
+            successors = dict(pairwise(order))
 
             for (idx1, idx2), arc in seq_var.arcs.items():
                 if idx1 == seq_var.DUMMY and idx2 == seq_var.DUMMY:
@@ -779,12 +783,6 @@ class Variables:
                 elif idx1 == idx2:
                     hint = idx1 not in assigned
                 else:
-                    # TODO There's an edge case when the task duration is 0.
-                    # Revisit after #257.
-                    hint = (
-                        idx1 in assigned
-                        and idx2 in assigned
-                        and sol_tasks[idx1].start < sol_tasks[idx2].start
-                    )
+                    hint = successors.get(idx1) == idx2
 
                 model.add_hint(arc, hint)
