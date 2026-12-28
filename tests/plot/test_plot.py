@@ -8,6 +8,7 @@ from pyjobshop.plot import (
     plot_resource_usage,
     plot_task_gantt,
 )
+from pyjobshop.plot.plot_resource_usage import _compute_usage
 from tests.utils import read
 
 IMG_KWARGS = {
@@ -64,6 +65,20 @@ def test_plot_resource_usage():
     sol = result.best
 
     plot_resource_usage(sol, data)
+
+
+def test_absent_task_does_not_consume_resources():
+    """An absent task must not repeat the first mode's material demand."""
+    model = Model()
+    material = model.add_consumable(capacity=3)
+    model.add_mode(model.add_task(), material, duration=2, demands=3)
+    optional = model.add_task(optional=True)
+    model.add_mode(optional, material, duration=1, demands=1)
+
+    data = model.data()
+    solution = solve(data).best
+    assert not solution.tasks[1].present
+    assert _compute_usage(solution, data).tolist() == [[3, 3]]
 
 
 @img_comp(["plot_resource_usage_resources"], **IMG_KWARGS)
