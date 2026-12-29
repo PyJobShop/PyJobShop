@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 from pyjobshop.ProblemData import ProblemData
-from pyjobshop.solvers.utils import setup_times_matrix
 
 
 @dataclass
@@ -279,8 +278,8 @@ class Solution:
         """
         Returns the total setup time of all machines.
         """
-        matrix = setup_times_matrix(self._data)
-        if matrix is None:
+        setups = self._data.constraints.setup_times
+        if not setups:
             return 0
 
         resource2tasks = defaultdict(list)
@@ -288,13 +287,20 @@ class Solution:
             for res in sol_task.resources:
                 resource2tasks[res].append((idx, sol_task))
 
-        setup_times = 0
+        # Only transitions in the schedule contribute. Store those instead
+        # of allocating a resources x tasks x tasks matrix for each query.
+        transitions = {}
         for machine_idx in self._data.machine_idcs:
             tasks = resource2tasks[machine_idx]
             tasks = sorted(tasks, key=lambda item: item[1].start)
             sequence = [idx for idx, _ in tasks]
 
             for task_idx1, task_idx2 in pairwise(sequence):
-                setup_times += matrix[machine_idx, task_idx1, task_idx2]
+                transitions[machine_idx, task_idx1, task_idx2] = 0
 
-        return setup_times
+        for machine, first, second, duration in setups:
+            key = (machine, first, second)
+            if key in transitions:
+                transitions[key] = duration
+
+        return sum(transitions.values())
