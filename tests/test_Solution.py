@@ -254,3 +254,28 @@ def test_solution_total_setup_time():
 
     assert_equal(solution.total_setup_time, 5)
     assert_equal(solution.objective, 10)
+
+
+def test_setup_time_only_counts_consecutive_tasks_per_machine():
+    model = Model()
+    m1, m2 = model.add_machine(), model.add_machine()
+    a, b, c, d, e = [model.add_task() for _ in range(5)]
+    for task, machine in zip([a, b, c, d, e], [m1, m2, m1, m2, m1]):
+        model.add_mode(task, machine, duration=1)
+
+    model.add_setup_time(m1, c, a, duration=3)
+    model.add_setup_time(m1, c, e, duration=8)  # Not consecutive.
+    model.add_setup_time(m1, a, c, duration=2)  # Opposite direction.
+    model.add_setup_time(m2, b, d, duration=4)
+    model.set_objective(weight_total_setup_time=2)
+    tasks = [
+        ScheduledTask(0, [0], 4, 5),
+        ScheduledTask(1, [1], 0, 1),
+        ScheduledTask(2, [0], 0, 1),
+        ScheduledTask(3, [1], 5, 6),
+        ScheduledTask(4, [0], 10, 11),
+    ]
+    solution = Solution(model.data(), tasks)
+    assert solution.total_setup_time == 7
+    assert solution.objective == 14
+    assert isinstance(solution.objective, int)
